@@ -1,0 +1,8 @@
+# dsh-turn-map bundle patch
+#
+# Installing through the official CLI appends this package to
+# `dsh.profile.bundles`; the profile boot then merges this patch, which
+# inserts the single plugin row below. No profile file edits needed.
+- insert:
+    - id: dsh-turn-map
+      name: 'dsh-turn-map'

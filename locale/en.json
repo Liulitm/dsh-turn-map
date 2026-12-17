@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Turn map",
+    "description": "A linear map of the current session: each turn becomes a card titled by its prompt, holding the final answer in a scrollable body, with a Go action that jumps straight to that turn in the conversation."
+  }
+}
