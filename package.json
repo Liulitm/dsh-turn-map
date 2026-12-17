@@ -1,10 +1,28 @@
 {
   "name": "dsh-turn-map",
   "version": "0.1.0",
-  "private": true,
   "type": "module",
   "description": "A linear turn map for the current session: one card per turn, each able to jump straight to its place in the conversation.",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Liulitm/dsh-turn-map.git"
+  },
+  "homepage": "https://github.com/Liulitm/dsh-turn-map#readme",
+  "bugs": {
+    "url": "https://github.com/Liulitm/dsh-turn-map/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "keywords": [
+    "dsh",
+    "deepseek-harness",
+    "dsh-plugin",
+    "turn-map",
+    "navigation"
+  ],
   "engines": {
     "dsh": ">=0.2.2-rc.5"
   },
