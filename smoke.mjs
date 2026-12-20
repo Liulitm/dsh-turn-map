@@ -511,6 +511,87 @@ collect(tree)
 // Every turn is navigable now.
 if (goButtons.length !== 3) throw new Error(`expected 3 go buttons, got ${goButtons.length}`)
 
+// 「前往」must leave the map by clicking the host's Chat tab. DSH 0.2.3-alpha.2
+// turned openView(view, focus) into a focus request delivered only to a View
+// whose Definition accepts that focus kind; Chat accepts none, so the old
+// openView('chat', '') was silently dropped and the button did nothing. The
+// Chat tab is the fixed first tab and its click runs the shell's selectView.
+{
+  const clicked = []
+  const landed = []
+  const chatTabButton = { click: () => { clicked.push('chat') } }
+  const strip = {
+    querySelector: (selector) => (selector === '[role="tab"]' ? chatTabButton : null),
+  }
+  // The tab strip lives in the header, a sibling subtree of the map's own
+  // scroll area under the same panel root; only the panel root can find it.
+  const panel = {
+    querySelector: (selector) => (selector === '[data-conversation-tabs]' ? strip : null),
+    parentElement: null,
+  }
+  const content = { querySelector: () => null, parentElement: panel }
+  const savedParent = fakeRoot.parentElement
+  fakeRoot.parentElement = content
+  const row = {
+    getAttribute: (name) => (name === 'data-chat-turn' ? '2' : null),
+    parentElement: null,
+    scrollIntoView: (options) => { landed.push(options) },
+  }
+  const savedQuerySelectorAll = document.querySelectorAll
+  document.querySelectorAll = (selector) => (selector === '[data-chat-turn]' ? [row] : [])
+  const openViewCalls = []
+  const goPaged = []
+  const goTree = view.Component({
+    t,
+    useProjection: () => outline,
+    useChat: () => chat,
+    useSession: () => ({}),
+    sessionId: 's-go',
+    openView: (...args) => { openViewCalls.push(args) },
+    completeViewRequest: () => {},
+    loadThrough: (seq) => { goPaged.push(seq); return Promise.resolve() },
+  })
+  pendingEffects.splice(0, pendingEffects.length)
+  const go = collectByClass(goTree, 'dtm-go')
+  if (go.length !== 3) throw new Error(`expected 3 go buttons on the go tree, got ${go.length}`)
+  go[1].props.onClick()
+  await new Promise((resolve) => setImmediate(resolve))
+  if (goPaged.length !== 1 || goPaged[0] !== 20) {
+    throw new Error(`go must page the destination turn first, got ${goPaged.join(',')}`)
+  }
+  if (clicked.length !== 1 || clicked[0] !== 'chat') {
+    throw new Error(`go must click the host Chat tab once, got ${clicked.join(',')}`)
+  }
+  if (openViewCalls.length !== 0) {
+    throw new Error(`go must not rely on the gated openView when the tab strip exists, got ${openViewCalls.length} call(s)`)
+  }
+  if (landed.length === 0 || landed[0].block !== 'start') {
+    throw new Error(`go must land on the destination row after switching, got ${landed.length} landing(s)`)
+  }
+
+  // A shell that renders no tab strip keeps the legacy openView fallback.
+  fakeRoot.parentElement = null
+  const fallbackOpen = []
+  const fallbackTree = view.Component({
+    t,
+    useProjection: () => outline,
+    useChat: () => chat,
+    useSession: () => ({}),
+    sessionId: 's-go-fallback',
+    openView: (...args) => { fallbackOpen.push(args) },
+    completeViewRequest: () => {},
+    loadThrough: () => Promise.resolve(),
+  })
+  pendingEffects.splice(0, pendingEffects.length)
+  collectByClass(fallbackTree, 'dtm-go')[1].props.onClick()
+  await new Promise((resolve) => setImmediate(resolve))
+  if (fallbackOpen.length !== 1 || fallbackOpen[0][0] !== 'chat') {
+    throw new Error(`without a tab strip go must fall back to openView('chat'), got ${JSON.stringify(fallbackOpen)}`)
+  }
+  fakeRoot.parentElement = savedParent
+  document.querySelectorAll = savedQuerySelectorAll
+}
+
 // An empty session shows the empty hint rather than an empty list.
 const empty = textOf(view.Component({
   t,

@@ -4,7 +4,7 @@
  * A linear map of the current Session: one card per Turn, ascending, each
  * showing the turn number, the prompt that opened it, and the assistant's
  * final answer in a scrollable body. Every card carries a "go" action that
- * leaves the map, opens the Chat view, and lands on that Turn's row.
+ * leaves the map, selects the host's Chat tab, and lands on that Turn's row.
  *
  * Data comes from the `turnOutline` projection (turn, seq, bounded previews)
  * plus the Chat target's node store for full answer text. Subscribing to the
@@ -30,6 +30,8 @@ window.__ModuleLoader__.load({
     const FOLDED_KEY = 'dsh-turn-map:folded'
     /** Attribute the Chat flow stamps on every rendered Turn row. */
     const TURN_ATTR = 'data-chat-turn'
+    /** Attribute the host stamps on the conversation's View tab strip. */
+    const TABS_ATTR = 'data-conversation-tabs'
     /** Offset the Chat rail uses when it aligns a Turn under the top edge. */
     const LANDING_OFFSET = 24
     /** How long the landing keeps looking for the row after a view switch. */
@@ -910,6 +912,32 @@ window.__ModuleLoader__.load({
     }
 
     /**
+     * Find the host's Chat tab inside this conversation panel.
+     *
+     * Since DSH 0.2.3-alpha.2 the view slot's `openView(view, focus)` only
+     * forwards a focus request to a View whose Definition lists that focus
+     * kind in `accepts`, and Chat lists none. The slot exposes no plain
+     * select-view callback, so the map switches back by clicking the Chat tab,
+     * which runs the shell's own `selectView('chat')`. The Chat tab is the
+     * fixed first tab of the strip; walking up from the map root keeps the
+     * lookup inside this panel when conversations sit side by side.
+     *
+     * @param root - the map's root element.
+     * @returns the Chat tab button, or null when the strip is not rendered.
+     */
+    function chatTab(root) {
+      let scope = root === null || root === undefined ? null : root.parentElement
+      while (scope !== null && scope !== undefined) {
+        if (typeof scope.querySelector === 'function') {
+          const strip = scope.querySelector('[' + TABS_ATTR + ']')
+          if (strip !== null) return strip.querySelector('[role="tab"]')
+        }
+        scope = scope.parentElement
+      }
+      return null
+    }
+
+    /**
      * Resolve the scrollport that actually scrolls a node.
      * @param node - element to start from; the node itself is considered.
      * @returns the nearest scrollable ancestor (or the node), or null.
@@ -1421,7 +1449,13 @@ window.__ModuleLoader__.load({
           ? Promise.resolve(loadThrough(entry.seq)).catch(() => {})
           : Promise.resolve()
         void ready.then(() => {
-          openView(CHAT_VIEW_ID, '')
+          // `openView('chat', '')` stopped switching views once focus became
+          // kind-tagged and gated by the target View's `accepts` (Chat accepts
+          // none), so click the host's Chat tab instead. The openView call
+          // stays only as a fallback for a shell that renders no tab strip.
+          const tab = chatTab(rootRef.current)
+          if (tab !== null) tab.click()
+          else openView(CHAT_VIEW_ID, '')
           landWhenReady(entry.turn)
         })
       }, [loadThrough, openView])
